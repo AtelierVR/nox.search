@@ -5,6 +5,7 @@
         "Nox.CCK",
         "Nox.CCK.Network",
         "Nox.CCK.Search",
+        "Nox.CCK.UI",
         "UniTask",
         "Unity.TextMeshPro",
         "Nox.Search",

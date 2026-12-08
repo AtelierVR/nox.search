@@ -1,10 +1,10 @@
 using System;
 using Nox.CCK.Mods.Cores;
-using Nox.CCK.Mods.Events;
 using Nox.CCK.Mods.Initializers;
 using Nox.CCK.Utils;
 using Nox.Search.Runtime.Clients;
 using Nox.UI;
+using Nox.UI.Declarative;
 
 namespace Nox.Search.Runtime {
 	public class Client : IClientModInitializer {
@@ -16,34 +16,35 @@ namespace Nox.Search.Runtime {
 		public static T GetAsset<T>(ResourceIdentifier path) where T : UnityEngine.Object
 			=> Main.Instance.CoreAPI.AssetAPI.GetAsset<T>(path);
 
-		private EventSubscription[]  _events;
-		private IClientModCoreAPI    _api;
+		private uint[] _documents = Array.Empty<uint>();
+
+		internal static Client           Instance;
+		internal        IClientModCoreAPI CoreAPI;
 
 		public void OnInitializeClient(IClientModCoreAPI api) {
-			_api    = api;
-			Logger.Log("OnInitializeClient");
-			_events = new[] {
-				api.EventAPI.Subscribe("menu_goto", OnGoto)
-			};
-		}
+			Instance = this;
+			CoreAPI  = api;
 
-		private static void OnGoto(EventData context) {
-			if (!context.TryGet(0, out int mid)) return;
-			if (!context.TryGet(1, out string key)) return;
-			var menu = UiAPI?.Get<IMenu>(mid);
-			if (menu == null) return;
-			IPage page = null;
-			if (SearchPage.GetStaticKey() == key)
-				page = SearchPage.OnGotoAction(menu, context.Data[2..]);
-			if (page == null) return;
-			Main.Instance.CoreAPI.EventAPI.Emit("menu_display", menu.Id, page);
+			if (UiAPI != null) {
+				_documents = new[] {
+					UiAPI.Documents.Register(new DocumentGenerator(SearchPage.Create)),
+					UiAPI.Documents.Register(new PartGenerator(
+						SearchMenuBar.Create,
+						compare: document => 900,
+						compatible: part => part.Key == MenuPart.Main
+					))
+				};
+			}
 		}
 
 		public void OnDisposeClient() {
-			foreach (var subscription in _events)
-				_api.EventAPI.Unsubscribe(subscription);
-			_events = Array.Empty<EventSubscription>();
-			_api    = null;
+			foreach (var document in _documents)
+				UiAPI?.Documents?.Unregister(document);
+
+			_documents = Array.Empty<uint>();
+
+			CoreAPI  = null;
+			Instance = null;
 		}
 	}
 }
